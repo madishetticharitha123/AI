@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Neuro-Symbolic Commonsense AI</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap">
+  <style>
+    :root {
+      --bg: #05050d; --blue: #4d7cff; --violet: #b14dff;
+      --grad: linear-gradient(135deg, var(--blue), var(--violet));
+      --text: #eef0ff; --muted: #9a9fc8; --faint: #5f6390;
+      --glass: rgba(255,255,255,0.05); --glass-hi: rgba(255,255,255,0.09);
+      --stroke: rgba(255,255,255,0.11);
+      --shine: inset 0 1px 0 rgba(255,255,255,0.15);
+      --blur: blur(22px) saturate(150%);
+    }
+    @property --angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    body { background: var(--bg); height: 100vh; width: 100vw; display: flex; overflow: hidden; color: var(--text); }
+
+    /* Galaxy backdrop: two drifting nebula glows and a few stars */
+    .bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+      background-image: radial-gradient(1px 1px at 12% 22%, rgba(255,255,255,.55), transparent), radial-gradient(1px 1px at 78% 14%, rgba(255,255,255,.45), transparent), radial-gradient(1.5px 1.5px at 44% 68%, rgba(255,255,255,.4), transparent), radial-gradient(1px 1px at 90% 72%, rgba(255,255,255,.5), transparent), radial-gradient(1px 1px at 28% 88%, rgba(255,255,255,.4), transparent), radial-gradient(1px 1px at 63% 38%, rgba(255,255,255,.35), transparent); }
+    .bg::before, .bg::after { content: ""; position: absolute; border-radius: 50%; filter: blur(90px); opacity: .55; }
+    .bg::before { width: 620px; height: 620px; left: -140px; top: -180px; background: radial-gradient(circle, var(--blue), transparent 70%); animation: drift1 26s ease-in-out infinite alternate; }
+    .bg::after { width: 700px; height: 700px; right: -180px; bottom: -240px; background: radial-gradient(circle, var(--violet), transparent 70%); animation: drift2 32s ease-in-out infinite alternate; }
+    @keyframes drift1 { to { transform: translate(140px, 100px) scale(1.15); } }
+    @keyframes drift2 { to { transform: translate(-140px, -90px) scale(1.1); } }
+    @keyframes spin { to { --angle: 360deg; } }
+    @keyframes float { 50% { transform: translateY(-6px); } }
+
+    .app-container { position: relative; z-index: 1; width: 100%; height: 100%; display: flex; overflow: hidden; }
+
+    /* Sidebar */
+    aside { width: 244px; min-width: 244px; background: rgba(255,255,255,0.035); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); border-right: 1px solid var(--stroke); display: flex; flex-direction: column; padding: 18px 14px; gap: 16px; transition: all 0.3s ease; }
+    aside.collapsed { width: 0; min-width: 0; padding: 0; overflow: hidden; border-right: none; }
+    .brand-row { display: flex; align-items: center; justify-content: space-between; padding: 0 4px; color: #fff; }
+    .brand-left { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; letter-spacing: -0.01em; }
+    .brand-icon { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--violet); display: flex; align-items: center; justify-content: center; box-shadow: 0 0 14px rgba(177,77,255,.5); }
+    .brand-icon::after { content: ''; width: 6px; height: 6px; background: var(--blue); border-radius: 50%; }
+    .sidebar-collapse-btn { color: var(--faint); cursor: pointer; font-size: 14px; transition: color .2s; }
+    .sidebar-collapse-btn:hover { color: #fff; }
+    .new-chat-btn { width: 100%; background: var(--glass); border: 1px solid var(--stroke); border-radius: 12px; padding: 10px 12px; color: var(--text); font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 9px; cursor: pointer; box-shadow: var(--shine); transition: background .2s, box-shadow .2s; }
+    .new-chat-btn:hover { background: var(--glass-hi); box-shadow: var(--shine), 0 0 24px rgba(120,90,255,.25); }
+    .upgrade-card { margin-top: auto; background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); border: 1px solid var(--stroke); box-shadow: var(--shine); border-radius: 16px; padding: 16px 12px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .upgrade-icon { color: var(--violet); font-size: 14px; }
+    .upgrade-title { color: #fff; font-size: 12px; font-weight: 700; }
+    .upgrade-sub { color: var(--muted); font-size: 10.5px; line-height: 1.4; max-width: 180px; }
+
+    /* Main */
+    main { flex: 1; display: flex; flex-direction: column; padding: 16px 32px 24px; position: relative; overflow: hidden; min-width: 0; }
+    .top-nav { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: 20px; }
+    .left-toggle { display: flex; align-items: center; gap: 12px; }
+    .top-actions { display: flex; align-items: center; gap: 8px; }
+    .pill-btn, .prompt-pill { background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); border: 1px solid var(--stroke); box-shadow: var(--shine); border-radius: 999px; color: var(--muted); display: flex; align-items: center; gap: 7px; cursor: pointer; transition: background .2s, color .2s, box-shadow .2s; }
+    .pill-btn { padding: 7px 14px; font-size: 12px; }
+    .prompt-pill { padding: 8px 15px; font-size: 12px; }
+    .pill-btn:hover, .prompt-pill:hover { background: var(--glass-hi); color: #fff; box-shadow: var(--shine), 0 0 26px rgba(120,90,255,.28); }
+    .stage { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; color-scheme: dark; }
+    .center-body { display: flex; flex-direction: column; align-items: center; max-width: 720px; width: 100%; margin: auto; gap: 18px; }
+    .orb-wrapper { width: 64px; height: 64px; border-radius: 50%; background: radial-gradient(circle at 32% 26%, rgba(255,255,255,.85) 0 5%, transparent 24%), var(--grad); box-shadow: 0 0 54px 6px rgba(130,100,255,.45), inset 0 -10px 18px rgba(0,0,0,.35), inset 0 2px 6px rgba(255,255,255,.4); animation: float 6s ease-in-out infinite; }
+    .hero-heading { font-size: 28px; font-weight: 700; letter-spacing: -0.03em; background: linear-gradient(180deg, #ffffff 30%, #aeb4ee); -webkit-background-clip: text; background-clip: text; color: transparent; text-align: center; }
+    .prompt-pills { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+
+    /* Prompt bar: glass with a slow moving light along its edge, no hard outline */
+    .chat-box { position: relative; width: 100%; background: rgba(255,255,255,0.06); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); border: 1px solid var(--stroke); border-radius: 24px; padding: 10px 10px 10px 20px; box-shadow: var(--shine), 0 24px 60px rgba(0,0,0,.5); transition: box-shadow .3s; }
+    .chat-box::before { content: ""; position: absolute; inset: -1px; padding: 1px; border-radius: inherit; pointer-events: none;
+      background: conic-gradient(from var(--angle), transparent 0 62%, var(--blue) 80%, var(--violet) 92%, transparent 100%);
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+      animation: spin 7s linear infinite; }
+    .chat-box:focus-within { box-shadow: var(--shine), 0 24px 60px rgba(0,0,0,.5), 0 0 44px rgba(130,90,255,.22); }
+    .chat-input-row { display: flex; align-items: flex-end; gap: 12px; }
+    .sparkle-icon { color: var(--violet); font-size: 14px; padding-bottom: 14px; }
+    .chat-box textarea { flex: 1; background: transparent; border: none; outline: none; box-shadow: none; color: #fff; font-size: 15px; resize: none; line-height: 1.5; min-height: 44px; max-height: 160px; padding: 10px 0; }
+    .chat-box textarea::placeholder { color: var(--faint); }
+    .send-btn { width: 40px; height: 40px; flex-shrink: 0; border-radius: 50%; background: var(--grad); border: none; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 13px; box-shadow: 0 6px 20px rgba(120,90,255,.45), inset 0 1px 0 rgba(255,255,255,.45); transition: filter .2s, transform .2s; }
+    .send-btn:hover { filter: brightness(1.12); transform: translateY(-1px); }
+    .send-btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+
+    /* Conversation */
+    .thread { width: 100%; max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; padding: 4px 0 20px; }
+    .turn { display: flex; flex-direction: column; gap: 12px; }
+    .user-msg { align-self: flex-end; max-width: 85%; font-size: 15px; font-weight: 500; line-height: 1.55; color: #fff; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .dock { width: 100%; max-width: 720px; margin: 0 auto; padding-top: 12px; }
+    .result-card { display: flex; flex-direction: column; gap: 6px; }
+    .result-card.error .result-content { color: #ff9db4; }
+    .result-title { font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .02em; }
+    .result-content { font-size: 14px; line-height: 1.65; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+    /* Feature cards */
+    .feature-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; width: 100%; margin-top: 10px; }
+    .feature-card { background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); border: 1px solid var(--stroke); box-shadow: var(--shine); border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+    .card-top { display: flex; align-items: center; justify-content: space-between; }
+    .card-icon { width: 28px; height: 28px; border-radius: 9px; background: linear-gradient(135deg, rgba(77,124,255,.35), rgba(177,77,255,.35)); border: 1px solid var(--stroke); color: #e3deff; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+    .card-title { font-size: 13px; font-weight: 700; color: #fff; }
+    .card-desc { font-size: 11px; color: var(--muted); line-height: 1.45; }
+    .hidden { display: none !important; }
+
+    @media (max-width: 760px) {
+      aside { display: none; }
+      main { padding: 16px; }
+      .feature-cards { grid-template-columns: 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
+  </style>
+</head>
+<body>
+
+  <div class="bg" aria-hidden="true"></div>
+
+  <div class="app-container">
+
+    <!-- Sidebar -->
+    <aside id="sidebar">
+      <div class="brand-row">
+        <div class="brand-left">
+          <div class="brand-icon"></div>
+          <span>NeuroSym</span>
+        </div>
+        <i class="fa-regular fa-window-maximize sidebar-collapse-btn" id="sidebarCollapse"></i>
+      </div>
+
+      <button class="new-chat-btn" id="newQueryBtn">
+        <i class="fa-regular fa-pen-to-square"></i>
+        <span>New Query</span>
+      </button>
+
+
+      <div class="upgrade-card">
+        <i class="fa-regular fa-gem upgrade-icon"></i>
+        <div class="upgrade-title">Hybrid Neuro-Symbolic</div>
+        <div class="upgrade-sub">Combining ConceptNet graphs with Groq LLM inference.</div>
+      </div>
+    </aside>
+
+    <!-- Main workspace -->
+    <main>
+      <div class="top-nav">
+        <div class="left-toggle">
+          <i class="fa-solid fa-bars sidebar-collapse-btn hidden" id="sidebarOpen"></i>
+          
+        </div>
+        <div class="top-actions">
+          <div class="pill-btn"><i class="fa-solid fa-gear"></i> Pipeline</div>
+          <div class="pill-btn" id="docsBtn">API Docs <i class="fa-solid fa-arrow-up-right-from-square"></i></div>
+        </div>
+      </div>
+
+      <div class="stage" id="stage">
+      <div class="center-body" id="hero">
+        <div class="orb-wrapper"></div>
+        <h2 class="hero-heading">Neuro-Symbolic Commonsense AI</h2>
+
+        <div class="prompt-pills">
+          <div class="prompt-pill" data-q="Why do people carry umbrellas when it is cloudy?">Umbrella &amp; Clouds <i class="fa-solid fa-cloud-rain"></i></div>
+          <div class="prompt-pill" data-q="Why do you put ice in a drink?">Ice &amp; Drinks <i class="fa-solid fa-glass-water"></i></div>
+          <div class="prompt-pill" data-q="What happens if you drop an egg?">Egg drop <i class="fa-solid fa-egg"></i></div>
+        </div>
+
+        <!-- Input -->
+        <div class="chat-box">
+          <div class="chat-input-row">
+            <i class="fa-solid fa-wand-magic-sparkles sparkle-icon"></i>
+            <textarea id="questionInput" rows="1" maxlength="500" placeholder="Ask anything commonsense..."></textarea>
+            <button class="send-btn" id="sendBtn" aria-label="Send"><i class="fa-solid fa-arrow-up"></i></button>
+          </div>
+        </div>
+
+        <!-- Feature cards -->
+        <div class="feature-cards" id="featureCards">
+          <div class="feature-card">
+            <div class="card-top">
+              <div class="card-icon"><i class="fa-solid fa-brain"></i></div>
+            </div>
+            <div class="card-title">Entity Extraction</div>
+            <div class="card-desc">Parses nouns, verbs, and commonsense objects.</div>
+          </div>
+          <div class="feature-card">
+            <div class="card-top">
+              <div class="card-icon"><i class="fa-solid fa-diagram-project"></i></div>
+            </div>
+            <div class="card-title">Symbolic Logic</div>
+            <div class="card-desc">Evaluates grounded commonsense relations.</div>
+          </div>
+          <div class="feature-card">
+            <div class="card-top">
+              <div class="card-icon"><i class="fa-solid fa-bolt"></i></div>
+            </div>
+            <div class="card-title">Neural Synthesis</div>
+            <div class="card-desc">Synthesizes logic &amp; facts into human answers.</div>
+          </div>
+        </div>
+      </div>
+      <div class="thread hidden" id="thread"></div>
+      </div>
+      <div class="dock hidden" id="dock"></div>
+    </main>
+  </div>
+
+  <script>
+    // When served by uvicorn (http://127.0.0.1:5500/) the API is on the same origin.
+    // Only if the file is opened directly (file://) do we point at the server explicitly.
+    const API_BASE = location.protocol === "file:" ? "http://127.0.0.1:5500" : "";
+
+    const $ = (id) => document.getElementById(id);
+    const sidebar = $("sidebar");
+    const hero = $("hero");
+    const thread = $("thread");
+    const dock = $("dock");
+    const featureCards = $("featureCards");
+    const chatBox = document.querySelector(".chat-box");
+    const textarea = $("questionInput");
+    const sendBtn = $("sendBtn");
+    const START_PLACEHOLDER = textarea.placeholder;
+    let chatting = false;
+    // Conversation memory: [{role: "user"|"assistant", content: "..."}]
+    let history = [];
+
+    // Sidebar toggle
+    $("sidebarCollapse").addEventListener("click", () => {
+      sidebar.classList.add("collapsed");
+      $("sidebarOpen").classList.remove("hidden");
+    });
+    $("sidebarOpen").addEventListener("click", () => {
+      sidebar.classList.remove("collapsed");
+      $("sidebarOpen").classList.add("hidden");
+    });
+
+    $("docsBtn").addEventListener("click", () => window.open(API_BASE + "/docs", "_blank"));
+
+    // Example prompt pills
+    document.querySelectorAll(".prompt-pill").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        textarea.value = pill.dataset.q;
+        textarea.focus();
+      });
+    });
+
+    function el(tag, cls, text) {
+      const node = document.createElement(tag);
+      if (cls) node.className = cls;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+
+    // First question: hide the hero and move the prompt bar to the bottom
+    function enterChatMode() {
+      if (chatting) return;
+      chatting = true;
+      hero.classList.add("hidden");
+      thread.classList.remove("hidden");
+      dock.classList.remove("hidden");
+      dock.appendChild(chatBox);
+      textarea.placeholder = "Ask a follow-up...";
+    }
+
+    // New Query: back to the start screen
+    function resetChat() {
+      chatting = false;
+      history = [];
+      thread.innerHTML = "";
+      thread.classList.add("hidden");
+      dock.classList.add("hidden");
+      hero.classList.remove("hidden");
+      hero.insertBefore(chatBox, featureCards);
+      textarea.placeholder = START_PLACEHOLDER;
+      textarea.value = "";
+      textarea.style.height = "";
+      textarea.focus();
+    }
+    $("newQueryBtn").addEventListener("click", resetChat);
+
+    // One turn = the question, then its answer
+    function createTurn(question) {
+      const turn = el("div", "turn");
+      turn.appendChild(el("div", "user-msg", question));
+
+      const answerCard = el("div", "result-card");
+      answerCard.appendChild(el("div", "result-title", "Answer"));
+      const answerText = el("div", "result-content", "Analyzing entities, searching knowledge graph, and synthesizing response...");
+      answerCard.appendChild(answerText);
+
+      turn.appendChild(answerCard);
+      thread.appendChild(turn);
+      turn.scrollIntoView({ block: "start", behavior: "smooth" });
+      return { answerCard, answerText };
+    }
+
+    function showError(ui, message) {
+      ui.answerCard.classList.add("error");
+      ui.answerText.textContent = "⚠️ " + message;
+    }
+
+    async function readError(response) {
+      let msg = "Server error " + response.status;
+      try {
+        const errData = await response.json();
+        const d = errData.detail;
+        msg = typeof d === "string" ? d : JSON.stringify(d);
+      } catch (_) { /* response was not JSON */ }
+      return msg;
+    }
+
+    function renderResult(ui, data) {
+      ui.answerText.textContent = data.answer || "(The model returned an empty answer.)";
+    }
+
+    async function handleSend() {
+      const question = textarea.value.trim();
+      if (!question || sendBtn.disabled) return;
+
+      enterChatMode();
+      const ui = createTurn(question);
+      textarea.value = "";
+      textarea.style.height = "";
+      sendBtn.disabled = true;
+      textarea.disabled = true;
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 90000);
+
+      try {
+        const response = await fetch(API_BASE + "/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            question: question,
+            use_web: null,
+            history: history.slice(-6)
+          }),
+          signal: controller.signal
+        });
+
+        if (!response.ok) throw new Error(await readError(response));
+        const data = await response.json();
+        renderResult(ui, data);
+        history.push({ role: "user", content: question });
+        history.push({ role: "assistant", content: data.answer || "" });
+
+      } catch (err) {
+        if (err.name === "AbortError") {
+          showError(ui, "The request timed out. Please try again.");
+        } else if (err instanceof TypeError) {
+          showError(ui, "Cannot reach the server. Start it with: uvicorn app:app --reload --port 5500, then open http://127.0.0.1:5500/");
+        } else {
+          showError(ui, err.message);
+        }
+      } finally {
+        clearTimeout(timer);
+        sendBtn.disabled = false;
+        textarea.disabled = false;
+        textarea.focus();
+      }
+    }
+
+    // Grow the prompt box as you type (up to 160px)
+    textarea.addEventListener("input", () => {
+      textarea.style.height = "auto";
+      textarea.style.height = Math.min(textarea.scrollHeight, 160) + "px";
+    });
+
+    sendBtn.addEventListener("click", handleSend);
+    textarea.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        handleSend();
+      }
+    });
+  </script>
+</body>
+</html>

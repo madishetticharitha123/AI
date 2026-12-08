@@ -1,0 +1,8 @@
+fastapi
+uvicorn[standard]
+spacy
+networkx
+requests
+openai
+python-dotenv
+ddgs
